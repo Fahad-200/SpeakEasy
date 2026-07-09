@@ -11,12 +11,11 @@ import os
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
 
 from scripts.analyze_fluency import analyze, load_whisper_json
 from scripts.build_ass_fluency import build_ass
 from scripts.report import print_report
-from scripts.save_history import add_session, load_history
+from scripts.save_history import add_session
 
 WHISPER_MODELS = ["tiny.en", "base.en", "small.en", "medium.en", "large"]
 
