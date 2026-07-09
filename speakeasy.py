@@ -52,14 +52,15 @@ def transcribe(audio_path, model_name):
 
 
 def build_fluency_heatmap(input_path, ass_path, output_path):
+    ass_escaped = ass_path.replace("\\", "/").replace(":", "\\\\:")
     cmd = [
         "ffmpeg", "-y", "-i", input_path,
-        "-vf", f"ass={ass_path}",
+        "-vf", f"ass={ass_escaped}",
         "-c:v", "libx264", "-preset", "fast", "-crf", "20",
-        "-c:a", "copy",
+        "-c:a", "aac", "-b:a", "128k",
         output_path,
     ]
-    subprocess.run(cmd, check=True, capture_output=True)
+    subprocess.run(cmd, check=True, capture_output=True, timeout=120)
     return output_path
 
 
@@ -131,17 +132,21 @@ def main():
         history = add_session(input_path, metrics)
         trend_label = history.get("trend_label", "")
 
+        metrics_path = os.path.join(output_dir, f"{basename}_metrics.json")
+        with open(metrics_path, "w", encoding="utf-8") as f:
+            json.dump(metrics, f, indent=2)
+
         output_video = None
-        if not args.no_video:
+        if not args.no_video and metrics["total_words"] > 0:
             print("Building fluency heatmap video...")
             ass_path = os.path.join(workdir, "captions.ass")
             build_ass(transcript_path, ass_path)
             output_video = os.path.join(output_dir, f"{basename}_fluency_heatmap.mp4")
-            build_fluency_heatmap(input_path, ass_path, output_video)
-
-        metrics_path = os.path.join(output_dir, f"{basename}_metrics.json")
-        with open(metrics_path, "w", encoding="utf-8") as f:
-            json.dump(metrics, f, indent=2)
+            try:
+                build_fluency_heatmap(input_path, ass_path, output_video)
+            except subprocess.CalledProcessError as e:
+                print(f"Warning: heatmap video generation failed (non-critical): {e}")
+                output_video = None
 
         print_report(metrics, trend_label, os.path.basename(input_path), output_video)
 
